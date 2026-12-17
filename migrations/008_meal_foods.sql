@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS meal_foods (
+  id TEXT PRIMARY KEY,
+  meal_id TEXT NOT NULL REFERENCES meals(id) ON DELETE CASCADE,
+  food_id TEXT NOT NULL REFERENCES foods(id),
+  amount REAL NOT NULL,
+  sort INTEGER NOT NULL
+);

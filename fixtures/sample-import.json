@@ -1,0 +1,61 @@
+{
+  "clients": [
+    {
+      "name": "Pat Demo",
+      "email": "pat.demo.import@demo.coachapp.test",
+      "goal": "Sample import only",
+      "sex": "Female",
+      "startedOn": "2026-11-02"
+    }
+  ],
+  "mealPlans": [
+    {
+      "clientEmail": "pat.demo.import@demo.coachapp.test",
+      "name": "Sample cut",
+      "days": [
+        {
+          "name": "Training day",
+          "meals": [
+            { "name": "Breakfast", "foods": [{ "name": "Oats", "amount": 60 }, { "name": "Whey Isolate", "amount": 30 }] },
+            { "name": "Lunch", "foods": [{ "name": "Chicken Breast (Raw)", "amount": 150 }, { "name": "Jasmine Rice (dry)", "amount": 70 }] }
+          ]
+        }
+      ]
+    }
+  ],
+  "programmes": [
+    {
+      "clientEmail": "pat.demo.import@demo.coachapp.test",
+      "name": "Sample full body",
+      "workouts": [
+        {
+          "name": "Full body",
+          "weekday": 0,
+          "exercises": [
+            { "name": "Goblet squat", "sets": 3, "reps": 10 },
+            { "name": "Lat pulldown", "sets": 3, "reps": 10 }
+          ]
+        }
+      ]
+    }
+  ],
+  "supplements": [
+    {
+      "clientEmail": "pat.demo.import@demo.coachapp.test",
+      "name": "Sample basics",
+      "items": [{ "name": "Vitamin D", "amount": "1 tablet", "timing": "Breakfast" }]
+    }
+  ],
+  "checkins": [
+    {
+      "clientEmail": "pat.demo.import@demo.coachapp.test",
+      "dueOn": "2026-12-09",
+      "weightKg": 68.4,
+      "status": "reviewed"
+    }
+  ],
+  "weights": [
+    { "clientEmail": "pat.demo.import@demo.coachapp.test", "date": "2026-12-09", "kg": 68.4 },
+    { "clientEmail": "pat.demo.import@demo.coachapp.test", "date": "2026-12-16", "kg": 68.1 }
+  ]
+}

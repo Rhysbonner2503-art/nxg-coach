@@ -1,0 +1,36 @@
+{
+  "name": "coach-app",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build:packages": "pnpm --filter @coach/shared build && pnpm --filter @coach/db build",
+    "build": "pnpm build:packages && next build && node scripts/migrate.mjs",
+    "start": "next start --port 3000",
+    "test": "pnpm --filter @coach/shared test && pnpm --filter @coach/db test",
+    "dev:coach": "pnpm build:packages && next dev --port 3000",
+    "dev:client": "pnpm --filter @coach/client web",
+    "dev": "pnpm build:packages && concurrently -n coach,client -c green,yellow \"next dev --port 3000\" \"pnpm --filter @coach/client web\"",
+    "typecheck": "pnpm --filter @coach/shared typecheck && pnpm --filter @coach/db typecheck && tsc --noEmit -p tsconfig.json",
+    "export:phone": "pnpm --filter @coach/client export:web"
+  },
+  "dependencies": {
+    "@coach/db": "workspace:*",
+    "@coach/shared": "workspace:*",
+    "@electric-sql/pglite": "^0.6.3",
+    "next": "^15.5.4",
+    "pg": "^8.23.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.33.4"
+}

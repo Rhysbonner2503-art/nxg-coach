@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS workouts (
+  id TEXT PRIMARY KEY,
+  programme_id TEXT NOT NULL REFERENCES programmes(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  weekday INTEGER,
+  sort INTEGER NOT NULL
+);

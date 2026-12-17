@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS threads (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  coach_id TEXT NOT NULL REFERENCES users(id)
+);

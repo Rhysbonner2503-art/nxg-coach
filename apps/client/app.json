@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Coach App",
+    "slug": "coach-app",
+    "scheme": "coachapp",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.coachapp.client",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.coachapp.client"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

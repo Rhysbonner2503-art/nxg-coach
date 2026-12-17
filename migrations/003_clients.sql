@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS clients (
+  id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  coach_id TEXT NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL CHECK (status IN ('active', 'inactive', 'invited')),
+  goal TEXT,
+  sex TEXT,
+  date_of_birth TEXT,
+  started_on TEXT,
+  checkin_weekday INTEGER NOT NULL,
+  tags TEXT NOT NULL DEFAULT '',
+  payment_label TEXT,
+  price_gbp REAL,
+  price_schedule TEXT,
+  subscription_active INTEGER NOT NULL DEFAULT 1,
+  notes TEXT,
+  target_steps INTEGER NOT NULL,
+  target_sleep REAL NOT NULL,
+  water_target_ml INTEGER NOT NULL,
+  posing INTEGER NOT NULL DEFAULT 0,
+  nutrition_plan_id TEXT,
+  programme_id TEXT,
+  supplement_plan_id TEXT
+);

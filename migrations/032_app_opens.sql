@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS app_opens (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  opened_on TEXT NOT NULL
+);
