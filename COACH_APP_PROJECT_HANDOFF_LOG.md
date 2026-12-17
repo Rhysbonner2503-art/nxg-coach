@@ -1,6 +1,6 @@
 # Coaching Platform App — Master Project Data Log & AI Collaboration Handoff
 
-**Last updated:** 17 December 2026 (02:04 UTC / UK)  
+**Last updated:** 17 December 2026 (10:00 UK) — synced to GitHub `Rhysbonner2503-art/nxg-coach` (`main`) from overnight build `db94549`  
 **Founder / Product Owner:** Rhys Bonner (NexGen Coaching — UK bodybuilding, physique & posing coaching, `@rhysbonnerr`)  
 **Privacy notice:** This document contains **zero real client data, zero client photos, zero personal health/financial data, and zero credentials or secrets**. All references below are strictly product specifications, architecture, verified public/educational datasets, and demo/test fixtures.
 
@@ -53,7 +53,7 @@ We are building a next-generation, mobile-first bodybuilding, physique and lifes
 - **Web / Coach Desk & API:** Next.js (App Router, TypeScript, Server Actions + API routes), Tailwind / custom dark design tokens.
 - **Client Mobile App:** Expo / React Native (`apps/client`), also exported as a web preview at `/phone` (`public/phone`) using automatic same-origin API URLs.
 - **Database:** PostgreSQL schema with Supabase RLS migrations (`supabase/migrations/0001_schema_and_rls.sql`, `0002_storage.sql`) + local embedded **PGlite** (`.pglite`) for instant zero-config local/demo runs.
-- **Testing:** Vitest (`packages/shared` + `packages/db`, currently **43 passing tests**: 32 shared, 11 db).
+- **Testing:** Vitest (`packages/shared` + `packages/db`, now **72 passing tests**: 55 shared, 17 db, as of overnight build `db94549`).
 - **Integrations (Adapter Pattern — Real Prod + Test-Mode Mock Adapters):**
   - Auth: Email/password, magic links (`/login/magic`), password reset (`/login/reset`), session cookies.
   - Media Storage: Signed 10-minute URLs (`/api/media/[id]`), 1600px image compression, 50 MB video uploads, ghost pose overlay.
@@ -145,7 +145,9 @@ Built from Rhys's verified educational coaching sheets (zero personal data):
 
 ## 6. Feature Status Matrix
 
-### A. Built & Verified (Commits `91c03bb`, `560fc14`, `139249d`)
+**Overall status:** All 3 overnight sprint phases (commits `0ef2ca9` Phase 1, `396b0ed` Phase 2, `db94549` Phase 3) are **COMPLETE**, with **72/72 automated tests passing** (55 shared, 17 db) and both desk and phone typechecks green.
+
+### A. Built & Verified Before the Overnight Sprint (Commits `91c03bb`, `560fc14`, `139249d`)
 - [x] Full Next.js Coach Desk + Expo/React Native Athlete App + `/phone` web preview
 - [x] Auth (login, magic link, password reset), role-based access control, Supabase RLS schema
 - [x] Mobile-first Coach Desk (`390×844` bottom thumb nav: Desk, Review, Chat, Athlete, More)
@@ -156,25 +158,36 @@ Built from Rhys's verified educational coaching sheets (zero personal data):
 - [x] Check-in feedback composer + automatic check-in chaser job
 - [x] Hosted Stripe Web Checkout + Customer Portal + webhook handler
 - [x] Resend/Postmark email adapter + Expo push adapter + Health sync baseline
-- [x] 43 passing automated unit/store tests
+- [x] 43 passing automated unit/store tests at that point
 
-### B. Actively Building Right Now (Overnight Sprint — Phase 1)
-- [ ] **Menstrual Cycle Tracker:** 4 phases (Menstrual, Follicular, Ovulatory, Luteal) with phase expectations + automatic TOTM lead-up water-retention highlight & reassurance banner on Client Home, Check-In, Weight Chart, and Coach Check-In Review.
-- [ ] **Smart Meal-Timing & Conditional 15-Min Post-Meal Logging Pushes:** Scheduled meal reminders + conditional push 15 minutes after each planned meal time that is **automatically suppressed** if the meal is already logged.
-- [ ] **UK Supplements Database (50+ items, 6 categories)** + searchable coach stack builder.
-- [ ] **Coach-Only PED & Ancillary Compound Database** (strictly isolated from clients, automated access tests) feeding `/clients/[id]/protocol`.
-- [ ] **Editable Client FAQ** (12 UK bodybuilding defaults) + instant search on the phone app.
-- [ ] **First-Time Guided Setup & Navigation:** Interactive coach onboarding checklist + 4-step client walkthrough.
+### B. Overnight Sprint — Phase 1 (`0ef2ca9`) — COMPLETE
+- [x] **Menstrual Cycle Tracker:** 4 phases (Menstrual, Follicular, Ovulatory, Luteal) with phase expectations + automatic period lead-up water-retention reassurance and amber weight-chart bands on Client Home, Check-In, Weight Chart, and Coach Check-In Review.
+- [x] **Smart Meal-Timing & Conditional 15-Min Post-Meal Logging Pushes:** Scheduled meal reminders + conditional push 15 minutes after each planned meal time that is **automatically suppressed** if the meal is already logged (`/api/jobs/meal-reminders`).
+- [x] **UK Supplements Database: 53 supplements** across 6 categories + searchable coach stack builder.
+- [x] **Coach-Only PED & Ancillary Compound Database: 38 compounds** (strictly isolated from clients, automated access tests, linked to exact bloodwork markers) feeding `/clients/[id]/protocol`.
+- [x] **Editable Client FAQ** (12 UK bodybuilding defaults) + instant search on the phone app.
+- [x] **First-Time Guided Setup & Navigation:** Interactive coach onboarding checklist + client walkthrough.
+- **Result:** Phase 1 finished with 54 tests passing.
 
-### C. Queued Next (Overnight Sprint — Phase 2)
-- [ ] **Oura Ring-Grade Luxury Visual Polish Pass:** Typography upgrade, generous margins, calmer screen density, ambient-glow layered cards, curved gradient area charts, glowing Oura-style rings, minimalist icons across both coach desk & athlete phone.
-- [ ] **Smart Daily Hydration & Caffeine Tracker:**
-  - **One-tap presets:** `1 coffee` (250ml + caffeine), `1 tea` (250ml + caffeine), `1 sugar-free can of juice` (330ml), `250ml`, `500ml`, `750ml`, `1L`, `1.5L`, `2L` + custom ml.
-  - **Better-than-basic enhancements:** Pinnable **"My bottle"** shortcut (client sets their own shaker/bottle size), **one-tap Undo**, optional **Electrolytes / Intra-workout** toggle, **automatic daily caffeine tally** with a sleep-friendly 7-hour pre-bed cut-off note, **coach toggle** for whether coffee/tea/sugar-free juice count toward the daily water target (normal weeks vs peak week), and **hydration summary on Coach Check-In Review**.
-- [ ] **Oura Ring API v2 Integration (alongside Apple Health & Health Connect):** OAuth connect flow + provider adapter syncing Readiness Score, Sleep Score & duration, HRV, Resting Heart Rate, Steps, and Temperature Deviation (with dev/test-mode mock adapter ready for founder's Oura Developer client ID & secret) — surfaced on Athlete Home and Coach Check-In Review.
-- [ ] **Knowledge Bank** (3 structured, searchable guides from Section 5.5) + **Default "Gut Health and Hydration Drink"** pre-populated in every client's Supplements section.
-- [ ] **Demo Physique Photos:** Wire founder-authorised demo physique photos into the demo check-in comparison and ghost pose overlay (replacing flat silhouettes; zero real client photos).
-- [ ] **1FiT / Kahunas Day-1 Gap Polish & Automated Regression Suite:** Onboarding/PAR-Q polish, habit/cardio targets, full test run, fresh desktop + mobile screenshots.
+### C. Overnight Sprint — Phase 2 (`396b0ed`) — COMPLETE
+- [x] **Oura Ring-Grade Luxury Visual Polish Pass:** Typography upgrade, generous margins, calmer screen density, ambient-glow layered cards, curved gradient area charts, glowing Oura-style rings, minimalist icons across both coach desk & athlete phone.
+- [x] **Smart Daily Hydration & Caffeine Tracker:**
+  - **One-tap presets:** `1 coffee`, `1 tea`, `1 sugar-free can of juice`, `250ml`, `500ml`, `750ml`, `1L`, `1.5L`, `2L` + custom ml.
+  - Pinnable **"My bottle"** shortcut, **one-tap Undo**, optional **Electrolytes** tag, **automatic daily caffeine tally** with a sleep-friendly 7-hour pre-bed cut-off note, **per-client coach toggle** for whether coffee/tea/sugar-free juice count toward the daily water target (normal weeks vs peak week), and hydration summary on Coach Check-In Review.
+  - **Unified single water total** across every screen.
+- [x] **Oura Ring API v2 Integration (alongside Apple Health & Health Connect):** OAuth connect/callback flow (`/api/wearables/oura/start`, `/api/wearables/oura/callback`) + provider adapter syncing Readiness Score, Sleep Score & duration, HRV, Resting Heart Rate, Steps, and Temperature Deviation (sample/test-mode recovery card until the founder's Oura Developer client ID & secret are added), with smart deduplication alongside Apple Health — surfaced on Athlete Home and Coach Check-In Review.
+- [x] **Knowledge Bank:** 3 structured, searchable guides (**Gut Health, Sleep & Biofeedback**, **What Foods Do**, **Approved Food Sources**) on coach desk (`/library/knowledge`) and phone.
+- [x] **Default "Gut Health and Hydration Drink"** automatically pre-populated in every client's (and new signup's) Supplements section.
+- [x] **Demo Physique Photos:** Demo athlete Alex Mercer's 4 founder-authorised demo physique photos (`public/demo-poses/`) wired into side-by-side check-in comparison and ghost pose overlay (zero real client photos).
+
+### D. Overnight Sprint — Phase 3 (`db94549`) — COMPLETE
+- [x] **Adaptive Gap-Based Notifications (5 pillars: check-ins, meals, water, training, supplements):** Clients who are consistent (80%+ over 7 days or already logged today) stay quiet on those habits; clients slipping get targeted nudges only for the specific habit they missed, capped at 2 per day and silent during sleep. Live overview + pause toggle on the coach Reminders screen (`/api/jobs/adaptive-nudges`).
+- [x] **Full regression run:** 72/72 tests passing, desk + phone typechecks green, every screen verified at desktop (`1440×900`) and phone (`390×844`).
+
+### E. Still Open
+- [ ] Final brand name (still placeholder `Coach App`).
+- [ ] Live Oura, Stripe, email and push keys when moving out of test mode.
+- [ ] Public live web preview (app not yet published online).
 
 ---
 
