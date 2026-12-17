@@ -13,6 +13,8 @@ export const coachNav: NavItem[] = [
   { href: "/library/foods", label: "Foods", group: "Library" },
   { href: "/library/exercises", label: "Exercises", group: "Library" },
   { href: "/library/supplements", label: "Supplements", group: "Library" },
+  { href: "/library/faqs", label: "FAQs", group: "Library" },
+  { href: "/library/knowledge", label: "Knowledge", group: "Library" },
   { href: "/templates", label: "Templates", group: "Library" },
   { href: "/import", label: "Import", group: "Manage" },
   { href: "/billing", label: "Billing", group: "Manage" },
@@ -56,6 +58,7 @@ export function clientNavGroups(clientId: string): { label: string; href: string
         { href: `${base}/state`, label: "State" },
         { href: `${base}/calendar`, label: "Calendar" },
         { href: `${base}/phases`, label: "Phases" },
+        { href: `${base}/cycle`, label: "Cycle" },
       ],
     },
     {

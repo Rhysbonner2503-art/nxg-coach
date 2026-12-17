@@ -6,4 +6,7 @@ export * from "./live-store.js";
 export * from "./sign.js";
 export * from "./open.js";
 export * from "./markers.js";
+export * from "./sprint.js";
+export * from "./phase2.js";
+export * from "./nudges.js";
 export { poseSvg } from "./poses.js";

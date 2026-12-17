@@ -1,0 +1,56 @@
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS cycle_opt_in INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS cycle_length INTEGER NOT NULL DEFAULT 28;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS period_length INTEGER NOT NULL DEFAULT 5;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS last_period_start TEXT;
+
+ALTER TABLE supplements ADD COLUMN IF NOT EXISTS detail TEXT;
+ALTER TABLE supplements ADD COLUMN IF NOT EXISTS typical_dose TEXT;
+ALTER TABLE supplement_items ADD COLUMN IF NOT EXISTS notes TEXT;
+
+ALTER TABLE protocols ADD COLUMN IF NOT EXISTS compound_id TEXT;
+ALTER TABLE protocols ADD COLUMN IF NOT EXISTS unit TEXT;
+ALTER TABLE protocols ADD COLUMN IF NOT EXISTS weekly_mg REAL;
+
+CREATE TABLE IF NOT EXISTS meal_schedules (
+  client_id TEXT PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE,
+  wake_time TEXT NOT NULL,
+  sleep_time TEXT NOT NULL,
+  meal_count INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS meal_reminder_log (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  log_date TEXT NOT NULL,
+  meal_index INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE (client_id, log_date, meal_index, kind)
+);
+
+CREATE TABLE IF NOT EXISTS compounds (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  ester TEXT,
+  unit TEXT NOT NULL,
+  frequencies TEXT NOT NULL,
+  half_life TEXT NOT NULL,
+  markers TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS faqs (
+  id TEXT PRIMARY KEY,
+  category TEXT NOT NULL,
+  question TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  sort INTEGER NOT NULL,
+  published INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS guide_state (
+  user_id TEXT PRIMARY KEY,
+  coach_dismissed INTEGER NOT NULL DEFAULT 0,
+  client_dismissed INTEGER NOT NULL DEFAULT 0
+);

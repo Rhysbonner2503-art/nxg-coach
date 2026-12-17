@@ -33,6 +33,9 @@ export default function RootLayout() {
               <Stack.Screen name="daily" options={{ title: "Today's numbers" }} />
               <Stack.Screen name="workout" options={{ title: "Log workout" }} />
               <Stack.Screen name="supplements" options={{ title: "Supplements" }} />
+              <Stack.Screen name="faq" options={{ title: "FAQs" }} />
+              <Stack.Screen name="knowledge" options={{ title: "Knowledge" }} />
+              <Stack.Screen name="cycle" options={{ title: "Cycle" }} />
               <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
               <Stack.Screen name="settings" options={{ title: "You" }} />
             </Stack>

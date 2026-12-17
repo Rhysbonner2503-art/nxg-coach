@@ -4,7 +4,7 @@ export const colors = {
   bg: "#090B0E",
   ink: "#F3F5F8",
   muted: "#8E98A8",
-  line: "rgba(255,255,255,0.08)",
+  line: "rgba(255,255,255,0.06)",
   card: "#11151B",
   raised: "#181E26",
   good: "#3DDC97",

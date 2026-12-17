@@ -1,12 +1,9 @@
+/** Keep in step with resolveApiOrigin in packages/shared/src/origin.ts. The phone bundle does not import that package. */
 function apiOrigin(): string {
-  const configured = process.env.EXPO_PUBLIC_API_URL;
+  const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
   if (configured) return configured.replace(/\/$/, "");
-  if (typeof window !== "undefined") {
-    const { hostname, port, origin } = window.location;
-    const local = hostname === "localhost" || hostname === "127.0.0.1";
-    if (!local || port === "3000") return origin;
-  }
-  return "http://localhost:3000";
+  if (typeof window !== "undefined") return window.location.origin;
+  return "";
 }
 
 export class ApiError extends Error {
