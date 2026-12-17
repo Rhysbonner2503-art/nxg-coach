@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { APP_NAME, Forbidden, NotFound, mockHealthSample } from "@coach/shared";
-import { ValidationError, addFoodLog, applyHealthSample, buildClientHome, clientCheckin, clientMealPlan, clientProgramme, clientSupplements, deleteAccount, demoLogin, exportClient, foodByBarcode, foodLogs, issueAuthToken, listFoods, logWorkout, login, logout, markNotificationRead, notificationsFor, recentDaily, recordMedia, saveDeviceToken, sendMessage, sessionFromToken, signupClient, submitCheckin, threadMessages, upsertDaily, getDatabase, } from "@coach/db";
+import { ValidationError, addFoodLog, applyHealthSample, buildClientHome, clientCheckin, clientMealPlan, clientProgramme, clientSupplements, cycleBundle, deleteAccount, demoLogin, exportClient, foodByBarcode, foodLogs, guideFor, hydrationFor, issueAuthToken, listFaqs, listFoods, listKnowledge, logDrink, logWorkout, login, logout, markNotificationRead, mealSchedule, notificationsFor, recentDaily, recordMedia, recoveryFor, saveBottle, saveCycle, saveDeviceToken, saveMealSchedule, seededToday, sendMessage, sessionFromToken, setGuide, setOuraConnection, signupClient, submitCheckin, threadMessages, undoDrink, upsertDaily, getDatabase, } from "@coach/db";
 import { putObject, sendEmail } from "@/lib/integrations";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -206,6 +206,60 @@ async function handle(method: string, req: NextRequest, path: string[]) {
         await markNotificationRead(db, actor, String(body.id ?? ""));
         return json(req, { ok: true });
     }
+    if (method === "GET" && route === "client/faqs")
+        return json(req, await listFaqs(db, actor, url.searchParams.get("q") ?? ""));
+    if (method === "GET" && route === "client/cycle")
+        return json(req, await cycleBundle(db, actor.clientId, await seededToday(db)));
+    if (method === "POST" && route === "client/cycle") {
+        const body = await readBody(req);
+        await saveCycle(db, actor, actor.clientId, {
+            optIn: Boolean(body.optIn),
+            cycleLength: Number(body.cycleLength ?? 28),
+            periodLength: Number(body.periodLength ?? 5),
+            lastStart: String(body.lastStart ?? ""),
+        });
+        return json(req, { ok: true });
+    }
+    if (method === "GET" && route === "client/meals")
+        return json(req, await mealSchedule(db, actor.clientId));
+    if (method === "POST" && route === "client/meals") {
+        const body = await readBody(req);
+        await saveMealSchedule(db, actor, actor.clientId, {
+            wake: String(body.wake ?? "08:00"),
+            sleep: String(body.sleep ?? "23:00"),
+            count: Number(body.count ?? 4),
+        });
+        return json(req, await mealSchedule(db, actor.clientId));
+    }
+    if (method === "POST" && route === "client/guide") {
+        const body = await readBody(req);
+        await setGuide(db, actor.id, "client", body.dismissed !== false);
+        return json(req, await guideFor(db, actor.id));
+    }
+    if (method === "GET" && route === "client/hydration")
+        return json(req, await hydrationFor(db, actor.clientId, await seededToday(db)));
+    if (method === "POST" && route === "client/drinks") {
+        const body = await readBody(req);
+        const result = await logDrink(db, actor, { kind: String(body.kind ?? "water"), ml: Number(body.ml), electrolytes: Boolean(body.electrolytes) }, await seededToday(db));
+        if ("error" in result) return json(req, result, 400);
+        return json(req, result);
+    }
+    if (method === "POST" && route === "client/drinks/undo")
+        return json(req, await undoDrink(db, actor, await seededToday(db)));
+    if (method === "POST" && route === "client/bottle") {
+        const body = await readBody(req);
+        const result = await saveBottle(db, actor, Number(body.ml), await seededToday(db));
+        if ("error" in result) return json(req, result, 400);
+        return json(req, result);
+    }
+    if (method === "GET" && route === "client/recovery")
+        return json(req, await recoveryFor(db, actor.clientId, await seededToday(db)));
+    if (method === "POST" && route === "client/oura") {
+        const body = await readBody(req);
+        return json(req, await setOuraConnection(db, actor, body.connected !== false, await seededToday(db)));
+    }
+    if (method === "GET" && route === "client/knowledge")
+        return json(req, await listKnowledge(db, url.searchParams.get("q") ?? "", url.searchParams.get("guide") ?? ""));
     if (method === "GET" && route === "client/export")
         return json(req, await exportClient(db, actor, actor.clientId));
     if (method === "DELETE" && route === "client/account") {

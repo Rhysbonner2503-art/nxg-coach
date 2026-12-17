@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Forbidden } from "@coach/shared";
 import { all, openMemory } from "./sql.js";
 import { seed } from "./seed.js";
-import { buildClientHome, deleteAccount, exportClient, foodByBarcode, getPlan, listFoods, listProtocol, login, metricSeries, signupClient, } from "./store.js";
+import { buildClientHome, clientHeader, deleteAccount, exportClient, foodByBarcode, getPlan, listClientLinks, listFoods, listProtocol, login, metricSeries, signupClient, } from "./store.js";
 const day = "2026-12-16";
 async function db() {
     const database = await openMemory();
@@ -74,6 +74,12 @@ describe("privacy", () => {
         }[];
         expect(protocol.map((row) => row.compound)).toContain("Testosterone enanthate");
         await expect(metricSeries(database, alex.session, "cli_quinn", "weight")).rejects.toThrow(Forbidden);
+        const links = await listClientLinks(database, coach.session);
+        expect(links.find((person) => person.id === "cli_riley")).toEqual({ id: "cli_riley", name: "Riley Chen" });
+        expect(links[0]).not.toHaveProperty("spark");
+        const header = await clientHeader(database, coach.session, "cli_riley");
+        expect(header.name).toBe("Riley Chen");
+        expect(await listProtocol(database, coach.session, "cli_riley")).toEqual([]);
     });
     it("requires consent and can delete an account", async () => {
         const database = await db();

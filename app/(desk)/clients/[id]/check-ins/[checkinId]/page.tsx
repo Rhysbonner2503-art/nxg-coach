@@ -1,13 +1,15 @@
 import Link from "next/link";
-import { checkinDetail, latestHealth, listFeedbackClips, mediaUrl, metricSeries } from "@coach/db";
+import { accountSettings, checkinDetail, cycleBundle, hydrationFor, latestHealth, listFeedbackClips, mediaUrl, metricSeries, recoveryFor } from "@coach/db";
 import { FEEDBACK_SIGN_OFF, composeFeedback } from "@coach/shared";
 import { clipAction, feedbackAction, feedbackDraftAction } from "@/app/actions";
 import { CloseFill, PoseBoard } from "@/components/pose-board";
-import { Pill, Spark, kg, signed, statusTone } from "@/components/ui";
+import { DayCards } from "@/components/day-cards";
+import { Pill, Spark, TotmNote, Trend, kg, signed, statusTone } from "@/components/ui";
 import { database, requireCoach } from "@/lib/auth";
 
 const POSES = [
   { pose: "front", label: "Front" },
+  { pose: "biceps", label: "Double biceps" },
   { pose: "side", label: "Side" },
   { pose: "back", label: "Back" },
 ];
@@ -39,17 +41,29 @@ export default async function CheckinPage({ params, searchParams }: {
     preview = "";
   }
   const canWrite = detail.status === "submitted" || detail.status === "reviewed";
-  const shots = POSES.map((item) => {
+  function frame(photo: { svg: string | null; image_data: string | null; media_id: string | null } | undefined) {
+    if (!photo) return undefined;
+    const path = photo.image_data?.startsWith("/") ? photo.image_data : null;
+    return { svg: path ? null : photo.svg, image: path ? null : photo.image_data, href: photo.media_id ? mediaUrl(photo.media_id) : path ?? undefined };
+  }
+  const poses = POSES.filter((item) => item.pose === "front" || item.pose === "side" || item.pose === "back" || detail.photos.some((photo) => photo.pose === item.pose));
+  const shots = poses.map((item) => {
     const current = detail.photos.find((photo) => photo.pose === item.pose);
     const earlier = detail.previous?.photos.find((photo) => photo.pose === item.pose);
     return {
       ...item,
-      currentCaption: `This week · ${detail.dueLabel}`,
-      previousCaption: detail.previous ? `Previous · ${detail.previous.dueLabel}` : "No earlier photo",
-      current: current ? { svg: current.svg, image: current.image_data, href: current.media_id ? mediaUrl(current.media_id) : undefined } : undefined,
-      previous: earlier ? { svg: earlier.svg, image: earlier.image_data, href: earlier.media_id ? mediaUrl(earlier.media_id) : undefined } : undefined,
+      currentCaption: "This week",
+      currentDate: detail.dueLabel,
+      previousCaption: "Last week",
+      previousDate: detail.previous ? detail.previous.dueLabel : "No earlier photo",
+      current: frame(current),
+      previous: frame(earlier),
     };
   });
+  const anchor = (await accountSettings(db)).anchor_date;
+  const cycle = await cycleBundle(db, id, anchor);
+  const hydration = await hydrationFor(db, id, anchor);
+  const recovery = await recoveryFor(db, id, anchor);
   const spark = weight.points.map((point) => point.value).filter((value): value is number => value != null).slice(-8);
   return (
     <div className="stack">
@@ -61,6 +75,8 @@ export default async function CheckinPage({ params, searchParams }: {
         <Pill tone={statusTone(detail.status)}>{detail.status}</Pill>
       </div>
       <PoseBoard shots={shots} />
+      <DayCards hydration={hydration} recovery={recovery} />
+      <TotmNote message={cycle.status?.message} />
       <div className="cards">
         <div className="stat"><span>Weight</span><b>{kg(detail.weightKg)}</b><em className="muted">{detail.previous?.weightKg != null && detail.weightKg != null ? signed(detail.weightKg - detail.previous.weightKg, "kg") : "No earlier week"}</em></div>
         <div className="stat"><span>Steps</span><b>{detail.steps ?? "—"}</b></div>
@@ -73,6 +89,7 @@ export default async function CheckinPage({ params, searchParams }: {
           <div>
             <div className="note">Logged that morning {kg(detail.loggedWeight)}</div>
             <Spark values={spark} />
+            <Trend points={weight.points.slice(-21)} unit="kg" bands={cycle.leadUpDates} />
           </div>
           {detail.disagreement ? <p className="pill bad">Check-in and daily log differ by 0.3 kg or more.</p> : <p className="note">Weight lines agree within 0.3 kg.</p>}
         </div>

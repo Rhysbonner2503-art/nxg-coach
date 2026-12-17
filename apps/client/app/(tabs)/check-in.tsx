@@ -14,6 +14,7 @@ type Checkin = {
   current: { id: string; status: string; due_on: string; feedback: string | null } | null;
   previousPhotos: Photo[];
   detail: { feedback: string | null; weightKg: number | null } | null;
+  cycle?: { message: string | null; phase: string } | null;
 };
 
 const POSES = ["front", "side", "back"];
@@ -36,6 +37,7 @@ export default function CheckinScreen() {
 
   if (!data) return <ScrollView style={styles.screen} contentContainerStyle={styles.pad}><Text style={styles.muted}>{error || "Loading the check-in…"}</Text></ScrollView>;
   const open = data.current?.status === "due" || data.current?.status === "overdue";
+  const banner = data.cycle?.message ? <View style={styles.card}><Text style={styles.h2}>A normal shift</Text><Text style={styles.text}>{data.cycle.message}</Text></View> : null;
   const questions = data.template.sections.flatMap((section) => section.questions);
   const numbers = questions.filter((question) => question.type !== "text" && question.type !== "long_text");
   const notes = questions.filter((question) => question.type === "text" || question.type === "long_text");
@@ -43,6 +45,7 @@ export default function CheckinScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.pad}>
       <Text style={styles.h1}>Check-in</Text>
       <Text style={styles.muted}>{data.current ? `${data.current.status}` : "None open"}</Text>
+      {banner}
       {data.detail?.feedback || data.current?.feedback ? <View style={styles.card}><Text style={styles.h2}>From your coach</Text><Text style={styles.text}>{data.detail?.feedback || data.current?.feedback}</Text></View> : null}
       {!open ? <Text style={styles.muted}>This week's form is not open. It opens on your check-in day.</Text> : null}
       {open ? (

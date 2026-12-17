@@ -1,6 +1,8 @@
+import { Link } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { FoodLog } from "@/components/food-log";
+import { HydrationPanel } from "@/components/hydration";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { equivalentAmount } from "@/lib/telemetry";
@@ -41,9 +43,11 @@ export default function PlanScreen() {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<LibraryFood[]>([]);
   const [note, setNote] = useState("");
+  const [meals, setMeals] = useState<{ meals: { label: string; time: string }[] } | null>(null);
   useEffect(() => {
     if (!token) return;
     api<Plan>("client/plan", { token }).then((value) => { setPlan(value); setDay(0); });
+    api<{ meals: { label: string; time: string }[] } | null>("client/meals", { token }).then(setMeals).catch(() => setMeals(null));
   }, [token]);
   if (plan === undefined as unknown as Plan) return null;
   if (!plan) return <ScrollView style={styles.screen} contentContainerStyle={styles.pad}><Text style={styles.muted}>No meal plan yet.</Text></ScrollView>;
@@ -52,6 +56,9 @@ export default function PlanScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.pad}>
       <Text style={styles.h1}>Nutrition</Text>
       <Text style={styles.muted}>{plan.name}</Text>
+      {meals?.meals?.length ? <Text style={styles.muted}>{meals.meals.map((meal) => `${meal.label} ${meal.time}`).join(" · ")}</Text> : null}
+      {token ? <HydrationPanel token={token} /> : null}
+      <Link href="/knowledge" style={styles.text}>Knowledge bank</Link>
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
         {plan.days.map((item, index) => (
           <Text key={item.name} onPress={() => setDay(index)} style={{ color: index === day ? colors.bg : colors.ink, backgroundColor: index === day ? colors.ink : colors.card, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, overflow: "hidden" }}>{item.name}</Text>

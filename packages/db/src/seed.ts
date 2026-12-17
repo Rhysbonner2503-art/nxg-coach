@@ -1,6 +1,9 @@
 import { APP_NAME, CONSENT_VERSION, addDays, presentTotals, sumLines, weekdayMon0, type FoodValues, } from "@coach/shared";
 import { loadFoods, type FoodInsert } from "./foods.js";
 import { poseSvg, type Pose } from "./poses.js";
+import { seedAdaptive } from "./nudges.js";
+import { seedPhase2 } from "./phase2.js";
+import { seedSprint } from "./sprint.js";
 import { all, get, run, seedPasswordHash, type DB } from "./sql.js";
 export const COACH_EMAIL = "rhys@demo.coachapp.test";
 type Item = [
@@ -696,6 +699,9 @@ export async function seed(db: DB, today = "2026-12-16") {
         }
         await run(db, `INSERT INTO protocols (id, client_id, compound, dose, frequency, start_date, end_date, notes) VALUES (?, 'cli_quinn', ?, ?, ?, ?, NULL, ?)`, "prot_quinn_1", "Testosterone enanthate", "150 mg", "Twice a week", addDays(today, -76), "Recorded at the client's request.");
         await run(db, `INSERT INTO protocols (id, client_id, compound, dose, frequency, start_date, end_date, notes) VALUES (?, 'cli_quinn', ?, ?, ?, ?, NULL, ?)`, "prot_quinn_2", "HCG", "500 IU", "Twice a week", addDays(today, -76), "Same private record. Bloodwork is booked for January.");
+        await seedSprint(db, today);
+        await seedPhase2(db, today);
+        await seedAdaptive(db, today);
         const notices: [
             string,
             string,
@@ -911,6 +917,9 @@ export async function ensureDemoAssets(db: DB) {
         );
     }
     const today = await seededToday(db);
+    await seedSprint(db, today);
+    await seedPhase2(db, today);
+    await seedAdaptive(db, today);
     const recent = addDays(today, -2);
     const active = await all<{ id: string }>(db, `SELECT id FROM clients WHERE status = 'active'`);
     for (const client of active) {

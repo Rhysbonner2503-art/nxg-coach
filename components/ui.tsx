@@ -80,7 +80,7 @@ export function Macros({ protein, carbs, fat, fibre, kcal }: { protein: number; 
   );
 }
 
-export function Trend({ points, unit }: { points: { date: string; value: number | null }[]; unit: string }) {
+export function Trend({ points, unit, bands = [] }: { points: { date: string; value: number | null }[]; unit: string; bands?: string[] }) {
   const usable = points.filter((point) => point.value != null).slice(-70);
   if (usable.length < 2) return <p className="empty">Not enough numbers for a graph yet.</p>;
   const values = usable.map((point) => point.value as number);
@@ -107,6 +107,16 @@ export function Trend({ points, unit }: { points: { date: string; value: number 
             <line x1={left} x2={width - 8} y1={y(tick)} y2={y(tick)} stroke="rgba(255,255,255,0.08)" />
           </g>
         ))}
+        {usable.map((point, index) => bands.includes(point.date) ? (
+          <rect key={point.date} x={x(index) - 6} y={16} width={12} height={height - 48} fill="rgba(230,161,92,0.28)" />
+        ) : null)}
+        <defs>
+          <linearGradient id={`fill-${unit}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#7ED0FF" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#7ED0FF" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={`${path(values)} L${x(values.length - 1).toFixed(1)},${height - 36} L${x(0).toFixed(1)},${height - 36} Z`} fill={`url(#fill-${unit})`} stroke="none" />
         <path d={path(values)} fill="none" stroke="#7ED0FF" strokeWidth="2" />
         <path d={path(average)} fill="none" stroke="#3DDC97" strokeWidth="2.5" />
       </svg>
@@ -115,19 +125,30 @@ export function Trend({ points, unit }: { points: { date: string; value: number 
         {" · "}
         <span className="num">{label(min)} {unit}</span>
         {" · "}
-        {formatPretty(usable[0].date)} – {formatPretty(usable.at(-1)?.date ?? "")}. Ice is each day. Emerald is the 7-day average.
+        {formatPretty(usable[0].date)} – {formatPretty(usable.at(-1)?.date ?? "")}. Ice is each day. Emerald is the 7-day average.{bands.length ? " Amber marks the lead-up to a period." : ""}
       </figcaption>
     </figure>
   );
 }
 
 export function PoseFigure({ svg, image, href, label }: { svg?: string | null; image?: string | null; href?: string | null; label: string }) {
-  if (href) return <img className="pose" src={href} alt={label} />;
+  const path = href || (image?.startsWith("/") ? image : null);
+  if (path) return <img className="pose" src={path} alt={label} />;
   if (image && image.startsWith("data:image/") && !image.startsWith("data:image/svg")) return <img className="pose" src={image} alt={label} />;
   if (svg && svg.trimStart().startsWith("<svg") && svg.length < 20_000 && !/script|foreignObject|on[a-z]+\s*=/i.test(svg)) {
     return <img className="pose" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt={label} />;
   }
   return <div className="pose" style={{ display: "grid", placeItems: "center", color: "#b3a794" }}>{label}</div>;
+}
+
+export function TotmNote({ message }: { message?: string | null }) {
+  if (!message) return null;
+  return (
+    <div className="callout">
+      <strong>A normal shift</strong>
+      <p>{message}</p>
+    </div>
+  );
 }
 
 export function PageIntro({ title, lede, children }: { title: string; lede?: string; children?: React.ReactNode }) {

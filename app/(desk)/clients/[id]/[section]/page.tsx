@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
-import { clientCalendar, clientOverview, gallery, latestHealth, listMarkers, listProtocol, measurementSeries, metricSeries, phaseList, supplementPlan, } from "@coach/db";
+import { accountSettings, clientCalendar, clientOverview, cycleBundle, gallery, latestHealth, listMarkers, listProtocol, measurementSeries, metricSeries, phaseList, supplementPlan, } from "@coach/db";
 import { WEEKDAY_NAMES, formatPretty } from "@coach/shared";
-import { clientSettingsAction, markerAction, phaseAction } from "@/app/actions";
+import { clientSettingsAction, cycleAction, markerAction, phaseAction } from "@/app/actions";
 import { mediaUrl } from "@coach/db";
-import { PoseFigure, Trend, kg, signed } from "@/components/ui";
+import { PoseFigure, TotmNote, Trend, kg, signed } from "@/components/ui";
 import { database, requireCoach } from "@/lib/auth";
 function tape(rows: Record<string, string | number | null>[], key: string) {
     return rows
@@ -27,6 +27,7 @@ export default async function SectionPage({ params }: {
         const health = await latestHealth(db, id);
         const markers = await listMarkers(db, session, id);
         const protocol = await listProtocol(db, session, id);
+        const cycle = await cycleBundle(db, id, (await accountSettings(db)).anchor_date);
         const pressure = markers.find((marker) => marker.kind === "blood_pressure");
         return (<div className="stack">
         <div className="cards">
@@ -35,9 +36,10 @@ export default async function SectionPage({ params }: {
           <div className="stat"><span>Sleep</span><b>{sleep.stats.avg ?? "—"}</b><em className="muted">7-day hours</em></div>
           <div className="stat"><span>Steps</span><b>{steps.stats.avg ?? "—"}</b><em className="muted">7-day average</em></div>
         </div>
+        <TotmNote message={cycle.status?.message} />
         <section className="card">
           <h2 style={{ marginTop: 0 }}>Weight</h2>
-          <Trend points={weight.points} unit="kg"/>
+          <Trend points={weight.points} unit="kg" bands={cycle.leadUpDates} />
           <p className="note">Latest {kg(weight.stats.latest)} · 7-day average {kg(weight.stats.avg)} · {signed(weight.stats.delta, "kg")} against the previous week.</p>
         </section>
         <div className="grid2">
@@ -177,6 +179,38 @@ export default async function SectionPage({ params }: {
           </div>))}
       </section>);
     }
+    if (section === "cycle") {
+        const cycle = await cycleBundle(db, id, (await accountSettings(db)).anchor_date);
+        const row = cycle.status;
+        return (<div className="stack">
+        <TotmNote message={row?.message} />
+        <section className="card stack">
+          <h2 style={{ margin: 0 }}>{row ? `${row.phase} · day ${row.cycleDay}` : "Cycle tracking is off"}</h2>
+          <p className="note">{row ? `Next period ${formatPretty(row.nextStart)}. ${row.guide.happening}` : "Turn this on for a client who wants the phases and the lead-up note. It stays off until they, or you, opt in."}</p>
+          <form className="stack" action={cycleAction}>
+            <input type="hidden" name="clientId" value={id} />
+            <label className="field"><span className="row"><input type="checkbox" name="optIn" defaultChecked={Boolean(row)} /> Track this cycle</span></label>
+            <div className="grid2">
+              <label className="field">Cycle length (days)<input name="cycleLength" type="number" min={21} max={45} defaultValue={row?.cycleLength ?? 28} /></label>
+              <label className="field">Period length (days)<input name="periodLength" type="number" min={2} max={10} defaultValue={row?.periodLength ?? 5} /></label>
+              <label className="field">Last period started<input name="lastStart" type="date" defaultValue={cycle.lastStart ?? ""} /></label>
+            </div>
+            <button className="btn primary" type="submit">Save cycle</button>
+          </form>
+        </section>
+        {cycle.phases.map((phase) => (
+          <section className="card stack" key={phase.phase}>
+            <h2 style={{ margin: 0 }}>{phase.phase}</h2>
+            <p>{phase.happening}</p>
+            <p className="note">Energy. {phase.energy}</p>
+            <p className="note">Training. {phase.training}</p>
+            <p className="note">Hunger. {phase.hunger}</p>
+            <p className="note">Recovery. {phase.recovery}</p>
+            <p className="note">Scale. {phase.scale}</p>
+          </section>
+        ))}
+      </div>);
+    }
     if (section === "settings") {
         const overview = await clientOverview(db, session, id);
         const client = overview.profile;
@@ -197,7 +231,8 @@ export default async function SectionPage({ params }: {
         <div className="grid2">
           <label className="field">Step target<input name="targetSteps" type="number" defaultValue={client.target_steps}/></label>
           <label className="field">Sleep target (h)<input name="targetSleep" type="number" step="0.1" defaultValue={client.target_sleep}/></label>
-          <label className="field">Water target (ml)<input name="waterTarget" type="number" defaultValue={client.water_target_ml}/></label>
+          <label className="field">Water target (litres)<input name="waterLitres" type="number" min={0.5} max={10} step="0.1" defaultValue={(client.water_target_ml / 1000).toFixed(1)}/></label>
+          <label className="field"><span className="row"><input type="checkbox" name="countFluids" defaultChecked={client.count_fluids !== 0} /> Count tea, coffee and sugar-free juice toward the water target</span></label>
           <label className="field">Check-in day
             <select name="checkinWeekday" defaultValue={String(client.checkin_weekday)}>
               {WEEKDAY_NAMES.map((name, index) => <option key={name} value={index}>{name}</option>)}

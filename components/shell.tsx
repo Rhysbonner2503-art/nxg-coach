@@ -136,6 +136,9 @@ export function Shell({
             <Link href="/billing" onClick={() => setMore(false)}>Billing</Link>
             <Link href="/calendar" onClick={() => setMore(false)}>Calendar</Link>
             <Link href="/check-ins/reminders" onClick={() => setMore(false)}>Reminders</Link>
+            <Link href="/library/faqs" onClick={() => setMore(false)}>FAQs</Link>
+            <Link href="/library/knowledge" onClick={() => setMore(false)}>Knowledge</Link>
+            <Link href="/settings" onClick={() => setMore(false)}>Desk guide</Link>
             <Link href="/foods" onClick={() => setMore(false)}>Foods</Link>
             <Link href="/exercises" onClick={() => setMore(false)}>Exercises</Link>
             <Link href="/templates" onClick={() => setMore(false)}>Templates</Link>
@@ -169,7 +172,7 @@ export function ClientSubnav({ clientId }: { clientId: string }) {
   const groups = clientNavGroups(clientId);
   const active = groups.find((group) => group.links.some((link) => matches(path, link.href, clientId))) ?? groups[0];
   return (
-    <div>
+    <div className="subnavs">
       <div className="subnav">
         {groups.map((group) => (
           <Link key={group.label} href={group.href} className={group.label === active.label ? "active" : ""}>{group.label}</Link>

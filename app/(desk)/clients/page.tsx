@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { listClients, listSubscriptions } from "@coach/db";
+import { guideFor, listClients, listSubscriptions } from "@coach/db";
+import { guideAction } from "@/app/actions";
 import { database, requireCoach } from "@/lib/auth";
 import { PageIntro, Pill, Ring, Spark, kg, signed, statusTone } from "@/components/ui";
 
@@ -28,6 +29,24 @@ export default async function ClientsPage({ searchParams }: {
   return (
     <div>
       <PageIntro title="Desk" lede="Who needs you today, from a phone or a wide screen." />
+      {(await guideFor(db, session.id)).coachDismissed ? (
+        <form action={guideAction}><input type="hidden" name="dismissed" value="0" /><input type="hidden" name="back" value="/clients" /><button className="btn" type="submit">Open the desk guide</button></form>
+      ) : (
+        <section className="card stack">
+          <h2 style={{ margin: 0 }}>Desk guide</h2>
+          <p className="note">A short map. Hide it when you know the way around. You can open it again from here or from Settings.</p>
+          <div className="guide">
+            <Link href="/clients">1. Review the roster</Link>
+            <Link href="/check-ins/settings">2. Set check-in schedules</Link>
+            <Link href="/library/foods">3. Browse the food library</Link>
+            <Link href="/library/supplements">4. Browse supplements and stacks</Link>
+            <Link href="/preview">5. Preview the athlete app</Link>
+            <Link href="/billing">6. Check billing</Link>
+            <Link href="/check-ins/reminders">7. Check reminders</Link>
+          </div>
+          <form action={guideAction}><input type="hidden" name="back" value="/clients" /><button className="btn" type="submit">Hide this guide</button></form>
+        </section>
+      )}
       <div className="cards kpi">
         <div className="stat"><span>Active</span><b>{active.length}</b></div>
         <div className="stat"><span>Submitted</span><b>{submitted}</b><em className="muted">Due {due}</em></div>

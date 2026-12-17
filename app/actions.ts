@@ -2,8 +2,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { acceptPlanTotals, addExerciseToWorkout, addMealFood, addQuestion, applyBilling, assignNutritionTemplate, assignProgrammeTemplate, copyCheckinQuestions, createViewAs, deleteProtocol, deleteQuestion, importPack, issueAuthToken, login, logout, markThreadRead, removeMealFood, resetPassword, runChase, saveFeedbackClip, saveFeedbackDraft, saveMarker, savePlan, saveProtocol, saveSettings, sendMessage, sendStructuredFeedback, setActivePhase, updateClient, } from "@coach/db";
-import { deliverChase, notifyClient, putObject, sendEmail, startCheckout, startPortal } from "@/lib/integrations";
+import { acceptPlanTotals, addExerciseToWorkout, addMealFood, addQuestion, addStackItem, applyBilling, applyStackTemplate, assignNutritionTemplate, assignProgrammeTemplate, clockOrLondon, copyCheckinQuestions, createViewAs, deleteFaq, deleteProtocol, deleteQuestion, importPack, issueAuthToken, login, logout, markThreadRead, moveFaq, removeMealFood, resetPassword, runAdaptiveNudges, runChase, runMealReminders, saveCycle, saveFaq, saveFeedbackClip, saveFeedbackDraft, saveMarker, saveMealSchedule, savePlan, saveProtocol, saveSettings, saveStackTemplate, seededToday, sendMessage, sendStructuredFeedback, setActivePhase, setAdaptivePaused, setGuide, updateClient, } from "@coach/db";
+import { deliverAdaptiveNudges, deliverChase, deliverMealReminders, notifyClient, putObject, sendEmail, startCheckout, startPortal } from "@/lib/integrations";
 import { database, requireCoach } from "@/lib/auth";
 function refresh() {
     revalidatePath("/", "layout");
@@ -154,6 +154,22 @@ export async function resetPasswordAction(formData: FormData) {
     await resetPassword(await database(), String(formData.get("token") ?? ""), String(formData.get("password") ?? ""));
     redirect("/login?reset=1");
 }
+export async function adaptiveNudgeAction(formData: FormData) {
+    const session = await requireCoach();
+    if (session.viewOnly) redirect("/check-ins/reminders");
+    const db = await database();
+    const today = await seededToday(db);
+    const clock = clockOrLondon(String(formData.get("clock") ?? "12:30"));
+    const result = await runAdaptiveNudges(db, today, clock);
+    await deliverAdaptiveNudges(db, result.sent);
+    redirect(`/check-ins/reminders?adaptive=${result.sent.length}&adaptiveHeld=${result.held}&adaptiveDuplicates=${result.duplicates.length}&clock=${clock}`);
+}
+export async function adaptivePauseAction(formData: FormData) {
+    const session = await requireCoach();
+    if (session.viewOnly) redirect("/check-ins/reminders");
+    await setAdaptivePaused(await database(), session, String(formData.get("clientId")), formData.get("paused") === "on");
+    redirect("/check-ins/reminders");
+}
 export async function chaseAction() {
     const session = await requireCoach();
     if (session.viewOnly) redirect("/check-ins/reminders");
@@ -219,6 +235,8 @@ export async function protocolAction(formData: FormData) {
         startDate: String(formData.get("startDate") ?? ""),
         endDate: String(formData.get("endDate") ?? ""),
         notes: String(formData.get("notes") ?? ""),
+        compoundId: String(formData.get("compoundId") ?? ""),
+        unit: String(formData.get("unit") ?? ""),
     });
     refresh();
 }
@@ -262,7 +280,8 @@ export async function clientSettingsAction(formData: FormData) {
         notes: String(formData.get("notes") ?? ""),
         targetSteps: Number(formData.get("targetSteps") ?? 8000),
         targetSleep: Number(formData.get("targetSleep") ?? 7.5),
-        waterTarget: Number(formData.get("waterTarget") ?? 2500),
+        waterTarget: Math.round(Number(formData.get("waterLitres") ?? formData.get("waterTarget") ?? 4) * (formData.get("waterLitres") ? 1000 : 1)),
+        countFluids: formData.get("countFluids") === "on",
         checkinWeekday: Number(formData.get("checkinWeekday") ?? 6),
         price: String(formData.get("price") ?? ""),
         schedule: String(formData.get("schedule") ?? "monthly"),
@@ -273,6 +292,82 @@ export async function viewAsAction(formData: FormData) {
     const session = await requireCoach();
     const token = await createViewAs(await database(), session, String(formData.get("clientId")));
     redirect(`/phone/?viewAs=${encodeURIComponent(token)}`);
+}
+export async function cycleAction(formData: FormData) {
+    const session = await requireCoach();
+    const clientId = String(formData.get("clientId"));
+    await saveCycle(await database(), session, clientId, {
+        optIn: formData.get("optIn") === "on",
+        cycleLength: Number(formData.get("cycleLength") ?? 28),
+        periodLength: Number(formData.get("periodLength") ?? 5),
+        lastStart: String(formData.get("lastStart") ?? ""),
+    });
+    redirect(`/clients/${clientId}/cycle`);
+}
+export async function mealScheduleAction(formData: FormData) {
+    const session = await requireCoach();
+    await saveMealSchedule(await database(), session, String(formData.get("clientId")), {
+        wake: String(formData.get("wake") ?? "08:00"),
+        sleep: String(formData.get("sleep") ?? "23:00"),
+        count: Number(formData.get("count") ?? 4),
+    });
+    redirect("/check-ins/reminders");
+}
+export async function mealReminderAction(formData: FormData) {
+    const session = await requireCoach();
+    if (session.viewOnly) redirect("/check-ins/reminders");
+    const db = await database();
+    const today = await seededToday(db);
+    const result = await runMealReminders(db, today, clockOrLondon(String(formData.get("clock") ?? "")));
+    await deliverMealReminders(db, result.sent);
+    redirect(`/check-ins/reminders?sent=${result.sent.length}&suppressed=${result.suppressed.length}&duplicates=${result.duplicates}`);
+}
+export async function stackAction(formData: FormData) {
+    const session = await requireCoach();
+    await addStackItem(await database(), session, {
+        clientId: String(formData.get("clientId")),
+        supplementId: String(formData.get("supplementId")),
+        amount: String(formData.get("amount") ?? ""),
+        timing: String(formData.get("timing") ?? ""),
+        notes: String(formData.get("notes") ?? ""),
+    });
+    redirect(`/clients/${String(formData.get("clientId"))}/supplements`);
+}
+export async function stackTemplateAction(formData: FormData) {
+    const session = await requireCoach();
+    const db = await database();
+    if (formData.get("mode") === "save") {
+        await saveStackTemplate(db, session, { clientId: String(formData.get("clientId")), name: String(formData.get("name") ?? "") });
+    } else {
+        await applyStackTemplate(db, session, String(formData.get("clientId")), String(formData.get("templateId")));
+    }
+    redirect("/library/supplements");
+}
+export async function faqAction(formData: FormData) {
+    const session = await requireCoach();
+    await saveFaq(await database(), session, {
+        id: String(formData.get("id") ?? "") || undefined,
+        category: String(formData.get("category") ?? ""),
+        question: String(formData.get("question") ?? ""),
+        answer: String(formData.get("answer") ?? ""),
+        published: formData.get("published") === "on",
+    });
+    redirect("/library/faqs");
+}
+export async function deleteFaqAction(formData: FormData) {
+    const session = await requireCoach();
+    await deleteFaq(await database(), session, String(formData.get("id")));
+    redirect("/library/faqs");
+}
+export async function moveFaqAction(formData: FormData) {
+    const session = await requireCoach();
+    await moveFaq(await database(), session, String(formData.get("id")), formData.get("direction") === "down" ? 1 : -1);
+    redirect("/library/faqs");
+}
+export async function guideAction(formData: FormData) {
+    const session = await requireCoach();
+    await setGuide(await database(), session.id, "coach", formData.get("dismissed") !== "0");
+    redirect(String(formData.get("back") || "/clients"));
 }
 export async function phaseAction(formData: FormData) {
     const session = await requireCoach();

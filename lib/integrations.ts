@@ -61,6 +61,38 @@ export async function sendEmail(kind: EmailKind, to: string, name: string, link?
   return { id: "postmark", mode };
 }
 
+export async function deliverAdaptiveNudges(db: DB, sent: { clientId: string; pillar: string; title: string; body: string }[]) {
+  for (const item of sent) {
+    const tokens = await deviceTokensFor(db, item.clientId);
+    logLine("push.log", `[adaptive_${item.pillar}] user=${item.clientId} devices=${tokens.length} ${item.title} — ${item.body}`);
+    if (tokens.length === 0 || pushMode(process.env) === "log") continue;
+    await fetch("https://exp.host/--/api/v2/push/send", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.EXPO_ACCESS_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(tokens.map((row) => ({ to: row.token, title: item.title, body: item.body, sound: "default" }))),
+    });
+  }
+}
+
+export async function deliverMealReminders(db: DB, sent: { clientId: string; kind: string; title: string; body: string }[]) {
+  for (const item of sent) {
+    const tokens = await deviceTokensFor(db, item.clientId);
+    logLine("push.log", `[meal_${item.kind}] user=${item.clientId} devices=${tokens.length} ${item.title} — ${item.body}`);
+    if (tokens.length === 0 || pushMode(process.env) === "log") continue;
+    await fetch("https://exp.host/--/api/v2/push/send", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.EXPO_ACCESS_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(tokens.map((row) => ({ to: row.token, title: item.title, body: item.body, sound: "default" }))),
+    });
+  }
+}
+
 export async function sendPush(db: DB, userId: string, kind: "checkin_due" | "checkin_overdue" | "feedback_ready" | "coach_message") {
   const tokens = await deviceTokensFor(db, userId);
   const copy = pushCopy(kind);

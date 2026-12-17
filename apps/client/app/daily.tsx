@@ -47,7 +47,7 @@ export default function DailyScreen() {
       <Field label="Steps" value={form.steps} onChange={set("steps")} keyboard="numeric" />
       <Field label="Sleep (hours)" value={form.sleepHours} onChange={set("sleepHours")} keyboard="decimal-pad" />
       <Field label="Resting heart rate" value={form.restingHr} onChange={set("restingHr")} keyboard="numeric" />
-      <Field label="Water (ml)" value={form.waterMl} onChange={set("waterMl")} keyboard="numeric" />
+      <Field label="Water (ml, same total as the drink taps)" value={form.waterMl} onChange={set("waterMl")} keyboard="numeric" />
       <Field label="Cardio (minutes)" value={form.cardioMin} onChange={set("cardioMin")} keyboard="numeric" />
       <Field label="Soreness (1–10)" value={form.soreness} onChange={set("soreness")} keyboard="numeric" />
       <Field label="Energy (1–10)" value={form.energy} onChange={set("energy")} keyboard="numeric" />

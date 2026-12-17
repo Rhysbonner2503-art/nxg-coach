@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { APP_NAME, Forbidden, NotFound, addDays, addTotals, assertCanMutate, assertCanReadClient, assertCoach, canReadClient, canReadProtocol, checkPlan, daysBetween, emptyTotals, engagementScore, formatAmount, formatPretty, composeFeedback, canonicalKcal, labelKcalDrift, mondayOf, presentTotals, riskFlags, round1, scaleFood, sumLines, weekdayMon0, weeklyAverages, weighingWarning, windowStats, type Actor, type DayInput, type FoodValues, type PlanCheck, CONSENT_VERSION, } from "@coach/shared";
+import { APP_NAME, Forbidden, NotFound, addDays, addTotals, assertCanMutate, assertCanReadClient, assertCoach, canReadClient, canReadProtocol, checkPlan, daysBetween, emptyTotals, engagementScore, formatAmount, formatPretty, composeFeedback, canonicalKcal, hydrationTotals, labelKcalDrift, mondayOf, presentTotals, riskFlags, round1, scaleFood, sumLines, weekdayMon0, weeklyAverages, weeklyMg, weighingWarning, windowStats, type Actor, type DayInput, type FoodValues, type PlanCheck, CONSENT_VERSION, } from "@coach/shared";
 import type { Pose } from "./poses.js";
 import { seededToday } from "./seed.js";
 import { mediaUrl } from "./sign.js";
+import { cycleBundle, cycleView, guideFor, mealSchedule } from "./sprint.js";
 import { demoLoginEnabled } from "@coach/shared";
 import { all, get, hashPassword, nid, run, verifyPassword, type DB } from "./sql.js";
 export class ValidationError extends Error {
@@ -233,6 +234,9 @@ type ClientRow = {
     target_steps: number;
     target_sleep: number;
     water_target_ml: number;
+    count_fluids: number;
+    bottle_ml: number | null;
+    adaptive_paused: number;
     posing: number;
     nutrition_plan_id: string | null;
     programme_id: string | null;
@@ -254,6 +258,18 @@ export async function listClients(db: DB, actor: Session) {
     const rows = await all<ClientRow>(db, `SELECT c.*, u.name, u.email, u.consent_at, u.consent_version
     FROM clients c JOIN users u ON u.id = c.id WHERE u.deleted_at IS NULL ORDER BY c.status, u.name`);
     return (await Promise.all(rows.map(async (row) => await summariseClient(db, row, day, settings.missed_after, settings.silent_after))));
+}
+/** Names for the desk search. Does not load weight history or engagement for every athlete. */
+export async function listClientLinks(db: DB, actor: Session) {
+    assertCoach(actor);
+    return await all<{ id: string; name: string }>(db, `SELECT c.id, u.name FROM clients c JOIN users u ON u.id = c.id WHERE u.deleted_at IS NULL ORDER BY u.name`);
+}
+/** One athlete for the client header. The protocol page uses this instead of the full roster. */
+export async function clientHeader(db: DB, actor: Session, clientId: string) {
+    assertCoach(actor);
+    const day = await today(db);
+    const settings = await accountSettings(db);
+    return await summariseClient(db, await clientRow(db, clientId), day, settings.missed_after, settings.silent_after);
 }
 async function summariseClient(db: DB, row: ClientRow, day: string, missedAfter: number, silentAfter: number) {
     const engagement = await clientEngagement(db, row.id, row.programme_id, row.started_on, day);
@@ -1053,7 +1069,10 @@ export async function listProtocol(db: DB, actor: Session, clientId: string) {
         start_date: string;
         end_date: string | null;
         notes: string | null;
-    }>(db, `SELECT id, compound, dose, frequency, start_date, end_date, notes FROM protocols WHERE client_id = ? ORDER BY start_date`, clientId);
+        compound_id: string | null;
+        unit: string | null;
+        weekly_mg: number | null;
+    }>(db, `SELECT id, compound, dose, frequency, start_date, end_date, notes, compound_id, unit, weekly_mg FROM protocols WHERE client_id = ? ORDER BY start_date`, clientId);
 }
 export async function saveProtocol(db: DB, actor: Session, input: {
     id?: string;
@@ -1064,6 +1083,8 @@ export async function saveProtocol(db: DB, actor: Session, input: {
     startDate: string;
     endDate: string;
     notes: string;
+    compoundId?: string;
+    unit?: string;
 }) {
     if (!canReadProtocol(actor))
         throw new Forbidden("Protocols are private to the coach");
@@ -1071,11 +1092,12 @@ export async function saveProtocol(db: DB, actor: Session, input: {
     if (!input.compound.trim() || !input.dose.trim() || !input.frequency.trim() || !input.startDate) {
         throw new ValidationError("Compound, dose, frequency and a start date are required.");
     }
+    const weekly = weeklyMg(input.dose, input.frequency, input.unit || "mg");
     if (input.id) {
-        await run(db, `UPDATE protocols SET compound = ?, dose = ?, frequency = ?, start_date = ?, end_date = ?, notes = ? WHERE id = ? AND client_id = ?`, input.compound.trim(), input.dose.trim(), input.frequency.trim(), input.startDate, input.endDate || null, input.notes.trim(), input.id, input.clientId);
+        await run(db, `UPDATE protocols SET compound = ?, dose = ?, frequency = ?, start_date = ?, end_date = ?, notes = ?, compound_id = ?, unit = ?, weekly_mg = ? WHERE id = ? AND client_id = ?`, input.compound.trim(), input.dose.trim(), input.frequency.trim(), input.startDate, input.endDate || null, input.notes.trim(), input.compoundId || null, input.unit || null, weekly, input.id, input.clientId);
     }
     else {
-        await run(db, `INSERT INTO protocols (id, client_id, compound, dose, frequency, start_date, end_date, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, nid("prot"), input.clientId, input.compound.trim(), input.dose.trim(), input.frequency.trim(), input.startDate, input.endDate || null, input.notes.trim());
+        await run(db, `INSERT INTO protocols (id, client_id, compound, dose, frequency, start_date, end_date, notes, compound_id, unit, weekly_mg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, nid("prot"), input.clientId, input.compound.trim(), input.dose.trim(), input.frequency.trim(), input.startDate, input.endDate || null, input.notes.trim(), input.compoundId || null, input.unit || null, weekly);
     }
 }
 export async function deleteProtocol(db: DB, actor: Session, id: string) {
@@ -1182,6 +1204,7 @@ export async function updateClient(db: DB, actor: Session, clientId: string, inp
     targetSteps: number;
     targetSleep: number;
     waterTarget: number;
+    countFluids?: boolean;
     checkinWeekday: number;
     price: string;
     schedule: string;
@@ -1190,7 +1213,7 @@ export async function updateClient(db: DB, actor: Session, clientId: string, inp
     assertCanMutate(actor);
     await clientRow(db, clientId);
     const price = input.price.trim() === "" ? null : Number(input.price);
-    await run(db, `UPDATE clients SET status = ?, tags = ?, notes = ?, target_steps = ?, target_sleep = ?, water_target_ml = ?, checkin_weekday = ?, price_gbp = ?, price_schedule = ?, subscription_active = ? WHERE id = ?`, input.status, input.tags.trim(), input.notes.trim(), input.targetSteps || 8000, input.targetSleep || 7.5, input.waterTarget || 2500, input.checkinWeekday, price, input.schedule || "monthly", input.status === "active" ? 1 : 0, clientId);
+    await run(db, `UPDATE clients SET status = ?, tags = ?, notes = ?, target_steps = ?, target_sleep = ?, water_target_ml = ?, checkin_weekday = ?, price_gbp = ?, price_schedule = ?, subscription_active = ?, count_fluids = COALESCE(?, count_fluids) WHERE id = ?`, input.status, input.tags.trim(), input.notes.trim(), input.targetSteps || 8000, input.targetSleep || 7.5, input.waterTarget || 2500, input.checkinWeekday, price, input.schedule || "monthly", input.status === "active" ? 1 : 0, input.countFluids == null ? null : input.countFluids ? 1 : 0, clientId);
 }
 export async function threads(db: DB, actor: Session) {
     assertCoach(actor);
@@ -1343,6 +1366,8 @@ export async function signupClient(db: DB, input: {
     await run(db, `INSERT INTO threads (id, client_id, coach_id) VALUES (?, ?, 'usr_coach')`, `thread_${id}`, id);
     await run(db, `INSERT INTO checkins (id, client_id, template_id, due_on, status) VALUES (?, ?, 'tpl_checkin', ?, 'due')`, nid("chk"), id, day);
     await run(db, `INSERT INTO notifications (id, user_id, title, body, href, created_at) VALUES (?, 'usr_coach', ?, 'They consented to health-data processing at signup.', ?, ?)`, nid("note"), `${name} created an account`, `/clients/${id}`, now);
+    const { ensureGutDrink } = await import("./phase2.js");
+    await ensureGutDrink(db, id);
     return await login(db, email, input.password);
 }
 export async function buildClientHome(db: DB, actor: Session) {
@@ -1384,6 +1409,10 @@ export async function buildClientHome(db: DB, actor: Session) {
     const unreadNotifications = (await get<{
         n: number;
     }>(db, `SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL`, row.id))?.n ?? 0;
+    const phase2 = await import("./phase2.js");
+    const hydration = await phase2.hydrationFor(db, row.id, day);
+    const recovery = await phase2.recoveryFor(db, row.id, day);
+    if (daily) daily.water_ml = hydration.ml;
     return {
         viewOnly: actor.viewOnly,
         today: day,
@@ -1412,6 +1441,11 @@ export async function buildClientHome(db: DB, actor: Session) {
         } : null,
         unreadMessages,
         unreadNotifications,
+        cycle: await cycleBundle(db, row.id, day),
+        meals: await mealSchedule(db, row.id),
+        guide: await guideFor(db, row.id),
+        hydration,
+        recovery,
     };
 }
 export async function clientMealPlan(db: DB, actor: Session) {
@@ -1476,10 +1510,11 @@ export async function clientCheckin(db: DB, actor: Session) {
             media_id: string | null;
         }>(db, `SELECT pose, svg, image_data, media_id FROM checkin_photos WHERE checkin_id = ?`, previous.id) : []).map((photo) => ({
         ...photo,
-        url: photo.media_id ? mediaUrl(photo.media_id) : null,
+        url: photo.media_id ? mediaUrl(photo.media_id) : photo.image_data?.startsWith("/") ? photo.image_data : null,
     }));
     const detail = current && (current.status === "submitted" || current.status === "reviewed") ? await checkinDetail(db, actor, current.id) : null;
-    return { today: day, template, current, previousPhotos, detail };
+    const phase2 = await import("./phase2.js");
+    return { today: day, template, current, previousPhotos, detail, cycle: await cycleView(db, actor.clientId, day), hydration: await phase2.hydrationFor(db, actor.clientId, day), recovery: await phase2.recoveryFor(db, actor.clientId, day) };
 }
 export async function submitCheckin(db: DB, actor: Session, input: {
     answers: Record<string, string | number | null>;
@@ -1573,10 +1608,14 @@ export async function upsertDaily(db: DB, actor: Session, input: {
         id: string;
     }>(db, `SELECT id FROM daily_logs WHERE client_id = ? AND log_date = ?`, actor.clientId, date);
     if (existing) {
-        await run(db, `UPDATE daily_logs SET steps = ?, sleep_hours = ?, water_ml = ?, weight_kg = ?, adherence = ?, cardio_min = ?, soreness = ?, energy = ? WHERE id = ?`, input.steps ?? null, input.sleepHours ?? null, input.waterMl ?? null, input.weightKg ?? null, input.adherence ?? null, input.cardioMin ?? null, input.soreness ?? null, input.energy ?? null, existing.id);
+        await run(db, `UPDATE daily_logs SET steps = ?, sleep_hours = ?, weight_kg = ?, adherence = ?, cardio_min = ?, soreness = ?, energy = ? WHERE id = ?`, input.steps ?? null, input.sleepHours ?? null, input.weightKg ?? null, input.adherence ?? null, input.cardioMin ?? null, input.soreness ?? null, input.energy ?? null, existing.id);
     }
     else {
-        await run(db, `INSERT INTO daily_logs (id, client_id, log_date, steps, sleep_hours, water_ml, weight_kg, adherence, cardio_min, soreness, energy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, nid("day"), actor.clientId, date, input.steps ?? null, input.sleepHours ?? null, input.waterMl ?? null, input.weightKg ?? null, input.adherence ?? null, input.cardioMin ?? null, input.soreness ?? null, input.energy ?? null);
+        await run(db, `INSERT INTO daily_logs (id, client_id, log_date, steps, sleep_hours, weight_kg, adherence, cardio_min, soreness, energy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, nid("day"), actor.clientId, date, input.steps ?? null, input.sleepHours ?? null, input.weightKg ?? null, input.adherence ?? null, input.cardioMin ?? null, input.soreness ?? null, input.energy ?? null);
+    }
+    if (input.waterMl != null && Number.isFinite(input.waterMl)) {
+        const { setWaterTotal } = await import("./phase2.js");
+        await setWaterTotal(db, actor.clientId, date, input.waterMl);
     }
 }
 export async function foodLogs(db: DB, actor: Session, date: string) {
@@ -1650,6 +1689,14 @@ export async function recentDaily(db: DB, actor: Session) {
     if (!actor.clientId)
         throw new Forbidden("Client only");
     const day = await today(db);
-    return await all(db, `SELECT * FROM daily_logs WHERE client_id = ? AND log_date >= ? ORDER BY log_date`, actor.clientId, addDays(day, -14));
+    const rows = await all<{ log_date: string; water_ml: number | null }>(db, `SELECT * FROM daily_logs WHERE client_id = ? AND log_date >= ? ORDER BY log_date`, actor.clientId, addDays(day, -14));
+    const drinks = await all<{ log_date: string; kind: string; ml: number; caffeine_mg: number }>(db, `SELECT log_date, kind, ml, caffeine_mg FROM drink_logs WHERE client_id = ? AND log_date >= ?`, actor.clientId, addDays(day, -14));
+    const client = await get<{ count_fluids: number }>(db, `SELECT count_fluids FROM clients WHERE id = ?`, actor.clientId);
+    const countFluids = (client?.count_fluids ?? 1) === 1;
+    for (const row of rows) {
+        const dayDrinks = drinks.filter((item) => item.log_date === row.log_date);
+        if (dayDrinks.length) row.water_ml = hydrationTotals(dayDrinks.map((item) => ({ kind: item.kind, ml: item.ml, caffeineMg: item.caffeine_mg })), countFluids).ml;
+    }
+    return rows;
 }
 export { today, canReadClient };
